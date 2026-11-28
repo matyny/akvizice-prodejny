@@ -476,6 +476,7 @@ ADR_OBECNE = {'trida', 'tr', 'namesti', 'nam', 'nm', 'ulice', 'ul', 'nabrezi', '
 ADR_TITULY = {'sv', 'svateho', 'svate', 'gen', 'generala', 'kpt', 'kapitana', 'dr', 'doktora', 'prof', 'profesora', 'mjr', 'majora',
               'plk', 'plukovnika', 'npor', 'por', 'ppor', 'arch', 'ing', 'mudr', 'judr', 'br', 'bratri', 'bri'}
 RE_SLOVA = re.compile(r'[a-z0-9]+')
+RE_DATUM = re.compile(r'^\d{4}-\d{2}-\d{2}')
 
 
 def adr_klic(n):
@@ -624,14 +625,18 @@ def firmy(db, cesta, davka_cislo):
                  obec = excluded.obec, ulice = excluded.ulice, cdom = excluded.cdom, cor = excluded.cor, vznik = excluded.vznik, slov = excluded.slov,
                  obecna = excluded.obecna, davka = excluded.davka'''
     ins_slovo = 'INSERT OR IGNORE INTO am_subjekty_slova (slovo, okres, ico) VALUES (?, ?, ?)'
+    # zaniklé firmy (IČO a datum zániku): ARES je už nevrací (404) – aplikace podle nich pozná zánik zákazníka při hlídání
+    db.execute('CREATE TABLE IF NOT EXISTS main.am_zanikle (ico TEXT NOT NULL PRIMARY KEY, datum TEXT NOT NULL) WITHOUT ROWID')
+    ins_zanik = 'INSERT OR REPLACE INTO am_zanikle (ico, datum) VALUES (?, ?)'
+    d_zanik = []
     c = None
     poc = collections.Counter()
     nedokonceny = ''
     d_firmy, d_slova = [], []
 
     def uloz():
-        db.executemany(ins, d_firmy); db.executemany(ins_slovo, d_slova)
-        d_firmy.clear(); d_slova.clear()
+        db.executemany(ins, d_firmy); db.executemany(ins_slovo, d_slova); db.executemany(ins_zanik, d_zanik)
+        d_firmy.clear(); d_slova.clear(); d_zanik.clear()
 
     for b in radky_souboru(cesta):
         line = text_utf8(b)
@@ -656,8 +661,12 @@ def firmy(db, cesta, davka_cislo):
         okres = g('OKRESLAU').strip(PHP_TRIM)
         forma = php_int(g('FORMA'))
         nace = g('NACE').strip(PHP_TRIM)
-        if g('DDATZAN').strip(PHP_TRIM) != '':
+        zanik = g('DDATZAN').strip(PHP_TRIM)
+        if zanik != '':
             poc['zanikle'] += 1
+            ico_z = ico_norm(g('ICO'))
+            if ico_z is not None and RE_DATUM.match(zanik):
+                d_zanik.append((ico_z, zanik[:10]))
             continue
         if forma not in RES_PO and forma not in RES_FO:
             poc['jine'] += 1
