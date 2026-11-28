@@ -1,6 +1,6 @@
 {
  "verze": "2026-11-27T21:21:21Z",
- "vytvoreno": "2026-11-28T12:25:19Z",
+ "vytvoreno": "2026-11-28T18:18:34Z",
  "pocet": 156136,
  "typy": [
   "shop",
@@ -23,7 +23,7 @@
  ],
  "soubor": "prodejny.zip",
  "velikost": 12416843,
- "sha256": "2eb2ed2a884231a7975c158a3d10d8257d2154e0213ee34edba8a3805a407454",
+ "sha256": "f39672fa73d480b72caae9e39795de473bef583bcae77035c4ac5ad5c111f76d",
  "licence": "© přispěvatelé OpenStreetMap, ODbL 1.0 · Overture Maps Foundation, CDLA Permissive 2.0 / Apache 2.0 · Registr osob (DIA), RÚIAN (ČÚZK), RES (ČSÚ)",
  "overture": "2026-11-18.0",
  "overture_potvrzeno": 46461,
