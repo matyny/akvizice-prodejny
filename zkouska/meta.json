@@ -1,7 +1,7 @@
 {
- "verze": "2026-11-27T21:21:21Z",
- "vytvoreno": "2026-11-28T11:47:14Z",
- "pocet": 156136,
+ "verze": "2026-11-29T21:21:19Z",
+ "vytvoreno": "2026-11-30T19:11:23Z",
+ "pocet": 156839,
  "typy": [
   "shop",
   "amenity=bar",
@@ -22,17 +22,20 @@
   "tourism=hotel"
  ],
  "soubor": "prodejny.zip",
- "velikost": 12416843,
- "sha256": "b18a9d326d003b4c116dbece2427ed58fbbfbe1727cc2132828d09e4147a588f",
- "licence": "© přispěvatelé OpenStreetMap, ODbL 1.0 · Overture Maps Foundation, CDLA Permissive 2.0 / Apache 2.0 · Registr osob (DIA), RÚIAN (ČÚZK), RES (ČSÚ)",
+ "velikost": 12458774,
+ "sha256": "4b1ba8e0153f51e85d6aa3c20e6651549debb05039e241d48e885c24d05b8be3",
+ "licence": "© přispěvatelé OpenStreetMap, ODbL 1.0 · Overture Maps Foundation, CDLA Permissive 2.0 / Apache 2.0 · Registr osob (DIA), RÚIAN (ČÚZK), RES (ČSÚ) · Národní registr poskytovatelů zdravotních služeb (ÚZIS)",
  "overture": "2026-11-18.0",
- "overture_potvrzeno": 46461,
- "overture_novych": 64151,
+ "overture_potvrzeno": 46480,
+ "overture_novych": 64136,
  "overture_zavrenych": 1,
- "overture_jen_jmeno": 1050,
- "ukoncene": 2007,
- "presunutych": 720,
- "adresy": 139466,
- "adresy_doplneno": 59867,
- "osm_ukoncenych": 103
+ "overture_jen_jmeno": 1049,
+ "nrpzs": "2026-11-30",
+ "nrpzs_potvrzeno": 3003,
+ "nrpzs_novych": 681,
+ "ukoncene": 2004,
+ "presunutych": 719,
+ "adresy": 140164,
+ "adresy_doplneno": 59895,
+ "osm_ukoncenych": 104
 }
