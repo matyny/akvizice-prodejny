@@ -16,7 +16,9 @@ V ZIPu je pro každou dlaždici a druh prodejny jeden soubor „X_Y/klic=hodnota
         „u“ = poslední úprava nebo kontrola v OpenStreetMap, jen když je starší než 3 roky,
         „ak“ = kód nejbližšího adresního místa RÚIAN (do 40 m), „at“ = jeho adresa (jen když prodejna vlastní adresu nemá),
         „m“ = id prodejny, kam se tahle nejspíš přestěhovala (stejný druh a podobné jméno do 500 m, tahle nic nepotvrzuje),
-        „ok“ = kategorie Overture, když nesedí s druhem prodejny z mapy, „fk“ = kategorie Foursquare.
+        „ok“ = kategorie Overture, když nesedí s druhem prodejny z mapy, „fk“ = kategorie Foursquare,
+        „zz“ = 1, když je prodejna v Národním registru poskytovatelů zdravotních služeb (lékárna, oční optika, výdejna
+        zdravotnických prostředků); místo jen z registru má id „zz/<id místa poskytování>“ (meta.json „nrpzs“).
 Prodejna z OpenStreetMap bez „o“ Overture nezná (když balík Overture obsahuje – meta.json „overture“), bez „f“ ji nezná
 Foursquare (meta.json „foursquare“). Zavřená místa (OSM: datum ukončení v minulosti, otevírací doba „closed“/„off“,
 disused/abandoned) se do balíku neberou.
@@ -428,6 +430,89 @@ def pridej_overture(h, slozka, mapovani, prov=None):
     return potvrzeno, novych, len(zavrenych), osob
 
 
+M_ZZ_DRUH = 60                  # NRPZS × prodejna stejného druhu do 60 m (bod registru bývá na adresním místě, ne na vchodu)
+ZZ_NAZEV = {'amenity=pharmacy': 'Lékárna', 'shop=optician': 'Oční optika', 'shop=medical_supply': 'Zdravotnické potřeby'}
+
+
+def pridej_nrpzs(h, slozka):
+    """Lékárny, oční optiky a výdejny zdravotnických prostředků z Národního registru poskytovatelů zdravotních služeb (ÚZIS).
+    Prodejna stejného druhu do 60 m, nebo se stejným jménem do 120 m, dostane „zz“ = 1 (je v registru – musí existovat).
+    Místo, které v balíku chybí, přibude jako „zz/<id místa>“. Bez polohy v registru se vezme poloha adresního místa RÚIAN.
+    U fyzických osob bez jména (jen druh) a kontaktů. Vrací (potvrzeno, nových)."""
+    radky = []
+    with gzip.open(os.path.join(slozka, 'nrpzs.csv.gz'), 'rt', encoding='utf-8') as f:
+        radky = [r for r in csv.DictReader(f) if r['druh'] in ZZ_NAZEV]
+    # poloha z adresního místa tam, kde registr GPS nemá
+    chybi = {int(r['kod']) for r in radky if not r['lat'] and r['kod'].isdigit()}
+    if chybi and os.path.isfile(os.path.join(slozka, 'adresy.csv.gz')):
+        poloha = {}
+        with gzip.open(os.path.join(slozka, 'adresy.csv.gz'), 'rt', encoding='utf-8') as f:
+            for a in csv.DictReader(f):
+                try:
+                    k = int(a['kod'])
+                except (ValueError, KeyError):
+                    continue
+                if k in chybi:
+                    poloha[k] = (a['lat'], a['lon'])
+        for r in radky:
+            if not r['lat'] and r['kod'].isdigit() and int(r['kod']) in poloha:
+                r['lat'], r['lon'] = poloha[int(r['kod'])]
+    mr = Mrizka()
+    vse = {}
+    for (tx, ty, d), prvky in h.kose.items():
+        for z in prvky.values():
+            if z[0] not in vse:
+                vse[z[0]] = z
+                mr.pridej(z[1], z[2], z)
+    druhy_zaznamu = collections.defaultdict(set)
+    for (tx, ty, d), prvky in h.kose.items():
+        for z in prvky.values():
+            druhy_zaznamu[z[0]].add(d)
+    potvrzeno = novych = 0
+    for r in radky:
+        try:
+            la, lo = float(r['lat']), float(r['lon'])
+        except ValueError:
+            continue
+        druh, nazev = r['druh'], r['nazev']
+        nejlepsi = None
+        for d, z in mr.okolo(la, lo, M_SHODA_JMENO):
+            if (d <= M_ZZ_DRUH and druh in druhy_zaznamu[z[0]]) or (nazev and jmeno_sedi(nazev, z[3].get('name') or z[3].get('brand') or '', r['adresa'])):
+                if nejlepsi is None or d < nejlepsi[0]:
+                    nejlepsi = (d, z)
+        if nejlepsi:
+            nejlepsi[1][4]['zz'] = 1
+            potvrzeno += 1
+            continue
+        tx, ty = int((lo - LON0) // DLON), int((la - LAT0) // DLAT)
+        if not (0 <= tx <= TX_MAX and 0 <= ty <= TY_MAX) or not r['id'].isdigit():
+            continue
+        k, v = druh.split('=', 1)
+        znacky = {'name': (nazev or ZZ_NAZEV[druh])[:190], k: v}
+        if r['adresa']:
+            casti = r['adresa'].rsplit(', ', 1)
+            if len(casti) == 2:
+                ul = casti[0]
+                m = re.match(r'^(.*?)\s+(\d+[a-zA-Z]?(?:/\d+[a-zA-Z]?)?)$', ul)
+                if ul.startswith('č. p. '):
+                    znacky['addr:housenumber'] = ul[6:]
+                elif m:
+                    znacky['addr:street'], znacky['addr:housenumber'] = m.group(1), m.group(2)
+                else:
+                    znacky['addr:street'] = ul
+                znacky['addr:city'] = casti[1]
+        if r['tel']:
+            znacky['phone'] = r['tel']
+        if r['web']:
+            znacky['website'] = r['web']
+        zaznam = [f"zz/{r['id']}", round(la, 7), round(lo, 7), znacky, {'zz': 1}]
+        h.kose.setdefault((tx, ty, druh), {})[zaznam[0]] = zaznam
+        mr.pridej(la, lo, zaznam)
+        druhy_zaznamu[zaznam[0]].add(druh)
+        novych += 1
+    return potvrzeno, novych
+
+
 def pridej_foursquare(h, slozka):
     """Foursquare OS Places: místo se stejným jménem do 120 m. Otevřené → zdroje „f“ = kdy ho Foursquare naposledy ověřil;
     zavřené (datum zavření, nebo neověřené hlášení „zavřeno“/„neexistuje“ u místa, které 2 roky nikdo neověřil) a žádné
@@ -642,6 +727,15 @@ def balik(pbf, typy, vystup, zdroje=None):
         meta_navic['foursquare_potvrzeno'] = potvrzeno
         meta_navic['foursquare_zavrenych'] = zavrenych
         print(f'Foursquare: potvrzeno {potvrzeno} prodejen, zavřených {zavrenych}')
+    if zdroje and os.path.isfile(os.path.join(zdroje, 'nrpzs.csv.gz')):
+        druhy_zz = [d for d in ZZ_NAZEV if d in druhy_balik or d.split('=')[0] in druhy_balik]
+        if druhy_zz:
+            potvrzeno, novych = pridej_nrpzs(h, zdroje)
+            rel = open(os.path.join(zdroje, 'nrpzs.txt')).read().strip() if os.path.isfile(os.path.join(zdroje, 'nrpzs.txt')) else ''
+            meta_navic['nrpzs'] = rel or 'ano'
+            meta_navic['nrpzs_potvrzeno'] = potvrzeno
+            meta_navic['nrpzs_novych'] = novych
+            print(f'NRPZS: potvrzeno {potvrzeno} prodejen, nových {novych}')
     if zdroje and all(os.path.isfile(os.path.join(zdroje, f)) for f in ('provozovny.csv.gz', 'ukoncene.csv.gz')):
         meta_navic['ukoncene'] = oznac_ukoncene(h, zdroje)
         print(f"prodejen s ukončenou provozovnou: {meta_navic['ukoncene']}")
@@ -684,7 +778,8 @@ def balik(pbf, typy, vystup, zdroje=None):
         'sha256': sha,
         'licence': '© přispěvatelé OpenStreetMap, ODbL 1.0' + (' · Overture Maps Foundation, CDLA Permissive 2.0 / Apache 2.0' if 'overture' in meta_navic else '')
                    + (' · Foursquare OS Places, Apache 2.0' if 'foursquare' in meta_navic else '')
-                   + (' · Registr osob (DIA), RÚIAN (ČÚZK), RES (ČSÚ)' if 'ukoncene' in meta_navic else ''),
+                   + (' · Registr osob (DIA), RÚIAN (ČÚZK), RES (ČSÚ)' if 'ukoncene' in meta_navic else '')
+                   + (' · Národní registr poskytovatelů zdravotních služeb (ÚZIS)' if 'nrpzs' in meta_navic else ''),
         **meta_navic,
     }
     # Foursquare: licence Apache 2.0 chce u šířených dat jejich NOTICE – jde do vydání vedle balíku

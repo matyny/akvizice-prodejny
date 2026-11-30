@@ -9,10 +9,12 @@ Akviziční mapa – další zdroje k měsíčnímu balíku prodejen (běží na
                                      → CIL/provozovny.csv.gz (aktivní) a CIL/ukoncene.csv.gz (ukončené za poslední 3 roky)
                                      a všechna adresní místa RÚIAN → CIL/adresy.csv.gz (kód, poloha, adresa) pro přichycení
                                      prodejen k adresám; stažené soubory nechá ve složce stazene/ pro registr.py
+  python3 zdroje.py nrpzs CIL        lékárny, oční optiky a výdejny zdravotnických prostředků z Národního registru poskytovatelů
+                                     zdravotních služeb (ÚZIS) → CIL/nrpzs.csv.gz (u fyzických osob bez jména a kontaktů)
 
 Když se zdroj nepodaří stáhnout, skript skončí chybou a balík se postaví jen z OpenStreetMap (jako dřív).
 Data: Overture Maps Foundation (CDLA Permissive 2.0 / Apache 2.0), Foursquare OS Places (Apache 2.0), Digitální a informační agentura (Registr osob),
-ČÚZK (RÚIAN, CC BY 4.0), ČSÚ (RES) – otevřená data.
+ČÚZK (RÚIAN, CC BY 4.0), ČSÚ (RES), ÚZIS (NRPZS) – otevřená data.
 """
 import csv, datetime, gzip, io, json, os, re, subprocess, sys, time, urllib.request, zipfile
 
@@ -258,8 +260,53 @@ def registr(cil):
         log(jm, n)
 
 
+# Národní registr poskytovatelů zdravotních služeb (ÚZIS, otevřená data, 1× měsíčně, ~30 MB): jen druhy, které jsou prodejnou
+NRPZS_URL = 'https://datanzis.uzis.gov.cz/data/NR-01-NRPZS/NR-01-06/Otevrena-data-NR-01-06-nrpzs-mista-poskytovani-zdravotnich-sluzeb.csv'
+NRPZS_DRUHY = {'510': 'amenity=pharmacy', '523': 'shop=optician', '521': 'shop=medical_supply'}   # lékárna, oční optika, výdejna zdrav. prostředků
+
+
+def nrpzs(cil):
+    """→ cil/nrpzs.csv.gz: id místa, druh, IČO, název, právnická osoba, adresa, kód adresního místa RÚIAN, poloha, telefon, web.
+    U fyzických osob se jméno, telefon ani web nepřenáší (balík je veřejný) – jen druh, adresa a poloha."""
+    soubor = os.path.join(STAZENE, 'nrpzs.csv')
+    os.makedirs(STAZENE, exist_ok=True)
+    stahni(NRPZS_URL, soubor, min_mb=5)
+    n = 0
+    with open(soubor, encoding='utf-8-sig', newline='') as f, gzip.open(os.path.join(cil, 'nrpzs.csv.gz'), 'wt', encoding='utf-8', newline='') as g:
+        prvni = f.readline(); f.seek(0)
+        rd = csv.DictReader(f, delimiter=';' if prvni.count(';') > prvni.count(',') else ',')
+        w = csv.writer(g)
+        w.writerow(['id', 'druh', 'ico', 'nazev', 'pravnicka', 'adresa', 'kod', 'lat', 'lon', 'tel', 'web'])
+        for r in rd:
+            druh = NRPZS_DRUHY.get((r.get('ZZ_druh_kod') or '').strip())
+            if not druh:
+                continue
+            pravnicka = (r.get('poskytovatel_osoba_typ') or '').startswith('právnická')
+            m = re.match(r'POINT\(\s*([0-9.]+)\s+([0-9.]+)\s*\)', r.get('ZZ_GPS') or '')
+            la, lo = (m.group(1), m.group(2)) if m else ('', '')
+            ulice = (r.get('ZZ_ulice') or '').strip(); cislo = (r.get('ZZ_cislo_domovni_orientacni') or '').strip()
+            obec = (r.get('ZZ_obec') or '').strip()
+            adresa = ', '.join(x for x in [(ulice + ' ' + cislo).strip() if ulice else (('č. p. ' + cislo) if cislo else ''), obec] if x)
+            nazev = ''
+            if pravnicka:
+                nazev = (r.get('ZZ_nazev') or '').strip()
+                pn = (r.get('poskytovatel_nazev') or '').strip()
+                # „ČESKÁ LÉKÁRNA HOLDING, a.s., Dr. Max Lékárna“ → „Dr. Max Lékárna“ (název provozovny za názvem firmy)
+                if pn and nazev.startswith(pn) and len(nazev) > len(pn) + 2:
+                    nazev = nazev[len(pn):].lstrip(' ,')
+            w.writerow([(r.get('ZZ_misto_poskytovani_ID') or '').strip(), druh, (r.get('poskytovatel_ICO') or '').strip() if pravnicka else '',
+                        nazev[:190], 1 if pravnicka else 0, adresa[:200], (r.get('ZZ_RUIAN_kod') or '').strip(), la, lo,
+                        (r.get('poskytovatel_telefon') or '').strip()[:40] if pravnicka else '', (r.get('poskytovatel_web') or '').strip()[:200] if pravnicka else ''])
+            n += 1
+    with open(os.path.join(cil, 'nrpzs.txt'), 'w') as f:
+        f.write(datetime.date.today().isoformat())
+    log('NRPZS: míst', n)
+    if n < 2000:
+        raise SystemExit('NRPZS: podezřele málo míst – vynechá se')
+
+
 if __name__ == '__main__':
-    if len(sys.argv) != 3 or sys.argv[1] not in ('overture', 'foursquare', 'registr'):
+    if len(sys.argv) != 3 or sys.argv[1] not in ('overture', 'foursquare', 'registr', 'nrpzs'):
         sys.exit(__doc__)
     os.makedirs(sys.argv[2], exist_ok=True)
-    {'overture': overture, 'foursquare': foursquare, 'registr': registr}[sys.argv[1]](sys.argv[2])
+    {'overture': overture, 'foursquare': foursquare, 'registr': registr, 'nrpzs': nrpzs}[sys.argv[1]](sys.argv[2])

@@ -17,6 +17,9 @@ Jednou měsíčně připraví balík prodejen v Česku pro Akviziční mapu.
     podmínky (účel Commercial), v Hugging Face → Settings → Access Tokens vytvořit klíč typu Read a vložit ho sem jako
     **Settings → Secrets and variables → Actions → New repository secret**, název `HF_TOKEN`. Bez klíče se Foursquare vynechá.
   - **Registr osob + RÚIAN + RES** – prodejna, jejíž firma tu ukončila provozovnu a jinou tu nemá, se označí jako nejspíš zavřená.
+  - **Národní registr poskytovatelů zdravotních služeb** (ÚZIS, otevřená data, ~30 MB měsíčně) – lékárny, oční optiky a výdejny
+    zdravotnických prostředků: prodejna stejného druhu do 60 m (nebo se stejným jménem do 120 m) dostane „zz“ (je v registru),
+    chybějící místo přibude jako `zz/<id>`. U fyzických osob se jméno ani kontakty nepřenášejí (balík je veřejný) – jen druh a adresa.
   - **Adresy RÚIAN**: každá prodejna dostane kód nejbližšího adresního místa (do 40 m) a prodejna bez adresy i adresu.
   - **Přestěhované prodejny**: prodejna, kterou nic nepotvrzuje, a do 500 m je potvrzená prodejna stejného druhu
     s podobným jménem → označí se odkazem na nástupce.

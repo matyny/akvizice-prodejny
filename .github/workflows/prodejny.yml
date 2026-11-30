@@ -52,6 +52,11 @@ jobs:
         continue-on-error: true
         run: python3 zdroje.py registr zdroje
 
+      # lékárny, oční optiky a výdejny zdravotnických prostředků z registru ÚZIS (~30 MB) – potvrdí prodejny a doplní chybějící
+      - name: Zdravotnická zařízení (NRPZS)
+        continue-on-error: true
+        run: python3 zdroje.py nrpzs zdroje
+
       - name: Vybrat prodejny
         run: |
           python3 build.py filtr typy.txt > filtr.txt
