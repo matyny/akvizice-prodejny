@@ -46,6 +46,7 @@ a pravidla jako aplikace (`lib/res.php`, `lib/provozovny.php`). Aplikace si ho j
   hledá polohu adres a adresu u prodejny sama, bez dotazů ven. Tabulky jsou navíc – aplikace, která je nezná, je jen nepoužije
   (formát se nemění). Klíč ulice a obecná slova musí sedět s `lib/geo.php` (`adrKlic`, `AM_ADR_OBECNE`, `AM_ADR_TITULY`).
 - Registr obsahuje i **zaniklé firmy** (tabulka `am_zanikle`: IČO a datum zániku z RES) – ARES zaniklé nevrací, aplikace podle nich pozná zánik zákazníka.
+- Indexy `i_subjekty_obor` (okres, obor) a `i_subjekty_adresa` (adresa sídla) pro kartu firmy v aplikaci: postavení v oboru, podobné firmy, firmy na stejné adrese. Počítá se z nich až v aplikaci, nic se nestahuje navíc.
 
 Data © přispěvatelé OpenStreetMap (ODbL 1.0); Overture Maps Foundation (CDLA Permissive 2.0 / Apache 2.0);
 Foursquare OS Places (Apache 2.0, NOTICE se přikládá k vydání jako `NOTICE-foursquare.txt`);

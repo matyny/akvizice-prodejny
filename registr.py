@@ -737,6 +737,9 @@ def postav(cil, res, ros, adr, coi, cas=None):
     log('firem', info.get('ulozeno'), 'řádků', info.get('radku'))
     info['vznik_od'] = datetime.datetime.fromtimestamp(cas - REG_VZNIK_DNI * 86400, ZONA).date().isoformat()     # regVznikOd()
     db.execute(f"CREATE INDEX IF NOT EXISTS main.i_subjekty_vznik ON am_subjekty (vznik) WHERE vznik >= '{info['vznik_od']}'")
+    # karta firmy v aplikaci (Postavení v oboru, Podobné firmy, Na stejné adrese) – stejné jako regIndexyNavic() v lib/boot.php
+    db.execute("CREATE INDEX IF NOT EXISTS main.i_subjekty_obor ON am_subjekty (okres, nace)")
+    db.execute("CREATE INDEX IF NOT EXISTS main.i_subjekty_adresa ON am_subjekty (obec, ulice, cdom)")
     db.execute('VACUUM')
     db.close()
     info['velikost'] = os.path.getsize(soubor)
