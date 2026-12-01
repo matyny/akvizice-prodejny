@@ -760,6 +760,17 @@ def balik(pbf, typy, vystup, zdroje=None):
 
     os.makedirs(vystup, exist_ok=True)
     meta_navic['osm_ukoncenych'] = h.ukoncenych
+    # zdroje, které se tentokrát nestáhly, a proč (zdroje.py zapsal <zdroj>.chyba) – aplikace to ukáže ve Stavu systému
+    chyby = {}
+    for zdroj, soubor in (('overture', 'overture.csv.gz'), ('foursquare', 'foursquare.csv.gz'), ('registr', 'provozovny.csv.gz'), ('nrpzs', 'nrpzs.csv.gz')):
+        cesta_ch = os.path.join(zdroje or '', zdroj + '.chyba')
+        if zdroje and os.path.isfile(cesta_ch):
+            chyby[zdroj] = open(cesta_ch, encoding='utf-8').read().strip()[:200] or 'nestáhlo se'
+        elif zdroje and not os.path.isfile(os.path.join(zdroje, soubor)):
+            chyby[zdroj] = 'nestáhlo se'
+    if chyby:
+        meta_navic['zdroje_chyby'] = chyby
+        print('zdroje s chybou:', chyby)
     cesta = os.path.join(vystup, 'prodejny.zip')
     with zipfile.ZipFile(cesta, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for (tx, ty, d), prvky in sorted(h.kose.items()):

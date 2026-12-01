@@ -26,7 +26,7 @@ Jednou měsíčně připraví balík prodejen v Česku pro Akviziční mapu.
   - **Sortiment**: když Overture vede místo jako jiný druh než mapa, jde do balíku jeho kategorie (a kategorie Foursquare).
   - Z OpenStreetMap se neberou místa označená jako zavřená (datum ukončení v minulosti, otevírací doba „closed“, disused/abandoned);
     u záznamů, které nikdo 3 a více let neupravil ani nezkontroloval, jde do balíku datum poslední úpravy.
-  - Když některý doplňkový zdroj selže, balík se postaví bez něj.
+  - Když některý doplňkový zdroj selže, balík se postaví bez něj a do `meta.json` se zapíše proč (`zdroje_chyby`, např. „klíč HF_TOKEN je neplatný“) – aplikace to ukáže hlavnímu správci ve Stavu systému a v Dnes.
 - Stahování doplňkových zdrojů: `zdroje.py`, stavba balíku: `build.py`.
 
 ## Registr firem pro aplikaci

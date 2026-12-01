@@ -305,8 +305,28 @@ def nrpzs(cil):
         raise SystemExit('NRPZS: podezřele málo míst – vynechá se')
 
 
+def duvod_chyby(zdroj, e):
+    """Krátký srozumitelný důvod, proč se zdroj nestáhl – ukáže ho aplikace hlavnímu správci."""
+    t = str(e)
+    if zdroj == 'foursquare' and 'chybí HF_TOKEN' in t:
+        return 'chybí klíč HF_TOKEN (tajemství repozitáře na GitHubu)'
+    if '401' in t or 'Unauthorized' in t:
+        return 'přístup odmítnut (HTTP 401)' + (' – klíč HF_TOKEN je neplatný nebo vypršel' if zdroj == 'foursquare' else '')
+    if '403' in t or 'Forbidden' in t:
+        return 'přístup zakázán (HTTP 403)' + (' – na Hugging Face je potřeba znovu potvrdit podmínky dat Foursquare' if zdroj == 'foursquare' else '')
+    if '429' in t:
+        return 'server dočasně omezil stahování (HTTP 429) – příště se zkusí znovu'
+    return re.sub(r'\s+', ' ', t)[:200] or type(e).__name__
+
+
 if __name__ == '__main__':
     if len(sys.argv) != 3 or sys.argv[1] not in ('overture', 'foursquare', 'registr', 'nrpzs'):
         sys.exit(__doc__)
     os.makedirs(sys.argv[2], exist_ok=True)
-    {'overture': overture, 'foursquare': foursquare, 'registr': registr, 'nrpzs': nrpzs}[sys.argv[1]](sys.argv[2])
+    try:
+        {'overture': overture, 'foursquare': foursquare, 'registr': registr, 'nrpzs': nrpzs}[sys.argv[1]](sys.argv[2])
+    except BaseException as e:
+        # důvod pro aplikaci (Správa → Stav systému): build.py ho vloží do meta.json balíku jako „zdroje_chyby“
+        with open(os.path.join(sys.argv[2], sys.argv[1] + '.chyba'), 'w', encoding='utf-8') as f:
+            f.write(duvod_chyby(sys.argv[1], e))
+        raise
